@@ -327,4 +327,17 @@ public sealed class VaultTests : IDisposable
         Assert.Equal(["L", "b", "c", "d"], entry.Fields.Select(f => f.Label));
         Assert.Equal(["a", "b", "c", "d"], vault.Settings.FieldDefaults.Select(f => f.Label));
     }
+
+    [Fact]
+    public void Stale_session_cannot_overwrite_a_password_change()
+    {
+        var path = Path.Combine(_dir, "sample.knv");
+        using var first = VaultSession.Create(path, "old");
+        using var stale = VaultSession.OpenWithKey(path, first.ExportKey());
+        first.ChangeMasterPassword("new");
+        var saved = File.ReadAllBytes(path);
+        Assert.ThrowsAny<IOException>(stale.Save);
+        Assert.Equal(saved, File.ReadAllBytes(path));
+        first.Save();
+    }
 }
