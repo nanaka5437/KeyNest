@@ -115,4 +115,17 @@ public sealed class ExportTests
         Assert.Empty(document.PersonalValues);
         Assert.Equal((1, 2), (document.FolderCount, document.ItemCount)); // Web の中身（ショッピング＋2件）
     }
+
+    [Fact]
+    public void Xml_preserves_edited_default_and_custom_type_numbers()
+    {
+        var vault = SampleVault();
+        vault.Settings.AutoTypes[0].Commands = ["F2"];
+        var xml = VaultExporter.ToIdManagerXml(vault.Root, vault.Settings, null);
+        var settings = new VaultSettings();
+        var root = IdManagerXmlDocument.Load(xml.Data).ImportInto(settings, "test", false).Group;
+        Assert.Equal(["F2"], settings.ResolveAutoType(root.Entries[0].AutoTypeId).Commands);
+        Assert.Equal(["F1", "TAB", "F2", "ENTER"],
+            settings.ResolveAutoType(root.Groups[0].Entries[0].AutoTypeId).Commands);
+    }
 }

@@ -75,7 +75,7 @@ public static class VaultExporter
 
     /// <summary>
     /// 元の ID Manager の「XML 出力」と同じ形式（Shift_JIS）。KeyNest にも ID Manager にも取り込める。
-    /// 貼り付けタイプは、KeyNest の先頭（既定）を ID Manager 組み込みの 0 番、それ以降を自作タイプとして書く。
+    /// 先頭が組み込みと一致する場合だけ 0 番を使い、変更された既定も自作タイプとして書く。
     /// Shift_JIS で表せない文字は文字参照（&amp;#x...;）になるので失われない。伏せ字の設定など ID Manager に無い情報は書かない。
     /// </summary>
     public static ExportResult ToIdManagerXml(Group root, VaultSettings settings, PersonalInfo? personal)
@@ -103,7 +103,10 @@ public static class VaultExporter
             WriteText(writer, "defaultItem1Name", settings.FieldDefaults[2].Label);
             WriteText(writer, "defaultItem2Name", settings.FieldDefaults[3].Label);
 
-            var customTypes = settings.AutoTypes.Skip(1).ToList();
+            var first = settings.AutoTypes[0];
+            var standard = VaultSettings.CreateDefaultAutoTypes()[0];
+            var useBuiltIn = first.Name == standard.Name && first.Commands.SequenceEqual(standard.Commands);
+            var customTypes = settings.AutoTypes.Skip(useBuiltIn ? 1 : 0).ToList();
             // 名前の一覧はカンマ区切りなので、名前の中のカンマは読点に置き換える
             WriteText(writer, "pasteTypeList", string.Join(",", customTypes.Select(t => t.Name.Replace(",", "、"))));
             foreach (var template in customTypes)
@@ -117,7 +120,7 @@ public static class VaultExporter
                 WriteText(writer, "pasteTypeItem", string.Join(",", numbers));
             }
 
-            var count = WriteGroupContents(writer, root, settings);
+            var count = WriteGroupContents(writer, root, settings, customTypes);
             writer.WriteEndElement();
             writer.Flush();
             return new ExportResult(stream.ToArray(), count, dropped);
@@ -136,7 +139,7 @@ public static class VaultExporter
         return numbers;
     }
 
-    private static int WriteGroupContents(XmlWriter writer, Group group, VaultSettings settings)
+    private static int WriteGroupContents(XmlWriter writer, Group group, VaultSettings settings, List<AutoTypeTemplate> customTypes)
     {
         var count = 0;
         foreach (var child in group.Groups)
@@ -145,18 +148,18 @@ public static class VaultExporter
             writer.WriteAttributeString("name", child.Name);
             writer.WriteAttributeString("open", "true");
             writer.WriteAttributeString("selected", "false");
-            count += WriteGroupContents(writer, child, settings);
+            count += WriteGroupContents(writer, child, settings, customTypes);
             writer.WriteFullEndElement();
         }
         foreach (var entry in group.Entries)
         {
-            WriteItem(writer, entry, settings);
+            WriteItem(writer, entry, settings, customTypes);
             count++;
         }
         return count;
     }
 
-    private static void WriteItem(XmlWriter writer, Entry entry, VaultSettings settings)
+    private static void WriteItem(XmlWriter writer, Entry entry, VaultSettings settings, List<AutoTypeTemplate> customTypes)
     {
         writer.WriteStartElement("item");
         writer.WriteAttributeString("name", entry.Title);
@@ -176,9 +179,9 @@ public static class VaultExporter
         WriteText(writer, "file", entry.FilePath);
         WriteText(writer, "issueDate", FormatDate(entry.IssueDate, "M/d/yyyy"));
         WriteText(writer, "expirationDate", FormatDate(entry.ExpirationDate, "M/d/yyyy"));
-        // 0 = 先頭（既定）のタイプ、1 以降 = 自作タイプ
-        var index = settings.AutoTypes.IndexOf(settings.ResolveAutoType(entry.AutoTypeId));
-        WriteText(writer, "pasteType", Math.Max(index, 0).ToString(CultureInfo.InvariantCulture));
+        // 自作タイプ一覧から省いた組み込みだけが 0 番になる
+        var index = customTypes.IndexOf(settings.ResolveAutoType(entry.AutoTypeId)) + 1;
+        WriteText(writer, "pasteType", index.ToString(CultureInfo.InvariantCulture));
         writer.WriteFullEndElement();
     }
 
