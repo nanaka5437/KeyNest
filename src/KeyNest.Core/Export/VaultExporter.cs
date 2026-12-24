@@ -92,6 +92,7 @@ public static class VaultExporter
             Indent = true,
             IndentChars = "",
             NewLineChars = "\r\n",
+            NewLineHandling = NewLineHandling.Entitize,
         };
         using (var writer = XmlWriter.Create(stream, xmlSettings))
         {
