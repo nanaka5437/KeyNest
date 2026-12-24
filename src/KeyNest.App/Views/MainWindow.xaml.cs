@@ -262,6 +262,22 @@ public partial class MainWindow : Window
         _appSettings.SaveQuietly(s => s.MainWindowPlacement = placement);
     }
 
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (e.Key == Key.S && Keyboard.Modifiers == ModifierKeys.Control)
+            CommitPendingDate(); // この後に Ctrl+S の保存が動く
+        base.OnPreviewKeyDown(e);
+    }
+
+    /// <summary>
+    /// DatePicker は手入力の日付をフォーカスが外れたときに確定する。入力したまま保存・終了しても失われないよう、先に確定させる。
+    /// </summary>
+    private void CommitPendingDate()
+    {
+        if (FocusManager.GetFocusedElement(this) is DatePickerTextBox box)
+            box.RaiseEvent(new RoutedEventArgs(LostFocusEvent, box));
+    }
+
     protected override void OnStateChanged(EventArgs e)
     {
         base.OnStateChanged(e);
@@ -285,6 +301,7 @@ public partial class MainWindow : Window
             Hide();
             return;
         }
+        CommitPendingDate();
         if (!_viewModel.IsDirty) return;
 
         if (CloseReason == MainCloseReason.AutoLock)
