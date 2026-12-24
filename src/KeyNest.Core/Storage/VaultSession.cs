@@ -85,10 +85,12 @@ public sealed class VaultSession : IDisposable
 
         var dir = Path.GetDirectoryName(Path.GetFullPath(FilePath))!;
         Directory.CreateDirectory(dir);
-        // 別プロセスとの照合から置換までを排他する。新規作成時は上書きしない。
-        using var saveLock = new FileStream(FilePath + ".lock", FileMode.CreateNew, FileAccess.Write,
+        // 別プロセスとの照合から置換までを排他する。停電などで残ったロックファイルは、開いているプロセスが無ければ再利用する。
+        using var saveLock = new FileStream(FilePath + ".lock", FileMode.OpenOrCreate, FileAccess.Write,
             FileShare.None, 1, FileOptions.DeleteOnClose);
-        if (_savedHash is not null)
+        // 保存ファイルが削除・移動されていたら作り直す。新規作成時（ハッシュなし）は既存のファイルを上書きしない。
+        var replaceExisting = _savedHash is not null && File.Exists(FilePath);
+        if (replaceExisting)
         {
             using var current = File.OpenRead(FilePath);
             if (!SHA256.HashData(current).AsSpan().SequenceEqual(_savedHash))
@@ -102,7 +104,7 @@ public sealed class VaultSession : IDisposable
             fs.Flush(flushToDisk: true);
         }
 
-        if (_savedHash is not null)
+        if (replaceExisting)
             File.Replace(tempPath, FilePath, FilePath + ".bak");
         else
             File.Move(tempPath, FilePath);
