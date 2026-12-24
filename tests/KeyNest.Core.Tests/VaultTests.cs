@@ -161,6 +161,23 @@ public sealed class VaultTests : IDisposable
     }
 
     [Fact]
+    public void Failed_backup_refresh_can_be_completed_by_saving_again()
+    {
+        var path = Path.Combine(_dir, "sample.knv");
+        using var session = VaultSession.Create(path, "old");
+        // 開いたままのファイルは .bak への改名はできるが、2回目の保存で .bak を置き換えられない
+        using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete))
+            Assert.Throws<BackupUpdateException>(() => session.ChangeMasterPassword("new"));
+        Assert.True(session.BackupUpdatePending);
+        using (VaultSession.Open(path, "new")) { }
+        using (VaultSession.Open(path + ".bak", "old")) { }
+
+        session.Save();
+        Assert.False(session.BackupUpdatePending);
+        using (VaultSession.Open(path + ".bak", "new")) { }
+    }
+
+    [Fact]
     public void Ambiguous_characters_can_be_excluded()
     {
         for (var i = 0; i < 50; i++)

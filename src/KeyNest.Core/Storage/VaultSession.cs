@@ -17,6 +17,9 @@ public sealed class VaultSession : IDisposable
     public string FilePath { get; }
     public Vault Vault { get; }
 
+    /// <summary>.bak が古いパスワードで開ける可能性がある。次に保存できれば解消する。</summary>
+    public bool BackupUpdatePending { get; private set; }
+
     private VaultSession(string filePath, Vault vault, VaultKey key)
     {
         FilePath = filePath;
@@ -88,6 +91,7 @@ public sealed class VaultSession : IDisposable
             File.Replace(tempPath, FilePath, FilePath + ".bak");
         else
             File.Move(tempPath, FilePath);
+        BackupUpdatePending = false;
     }
 
     /// <summary>
@@ -128,6 +132,7 @@ public sealed class VaultSession : IDisposable
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            BackupUpdatePending = true;
             throw new BackupUpdateException(ex);
         }
     }

@@ -376,8 +376,11 @@ public sealed class MainViewModel : ObservableObject
     private bool ChangeMasterPassword()
     {
         if (!_dialogs.ChangeMasterPassword()) return false;
-        IsDirty = false;
-        Status = $"マスターパスワードを変更しました（{DateTime.Now:HH:mm:ss} に保存）";
+        // バックアップを更新できなかったときは、もう一度保存できるように未保存のままにする
+        IsDirty = _session.BackupUpdatePending;
+        Status = IsDirty
+            ? "マスターパスワードを変更しましたが、バックアップを更新できませんでした。もう一度保存してください"
+            : $"マスターパスワードを変更しました（{DateTime.Now:HH:mm:ss} に保存）";
         return true;
     }
 
