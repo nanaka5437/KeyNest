@@ -63,6 +63,16 @@ public sealed class IdManagerImportTests
     }
 
     [Fact]
+    public void Last_valid_issue_date_is_not_an_auto_filled_range()
+    {
+        var doc = IdManagerXmlDocument.Load(
+            "<idmData><item><issueDate>12/31/9999</issueDate></item></idmData>"u8.ToArray());
+        Assert.False(doc.DatesLookAutoFilled);
+        var result = doc.ImportInto(new VaultSettings(), "test", true);
+        Assert.Equal(DateOnly.MaxValue, Assert.Single(result.Group.Entries).IssueDate);
+    }
+
+    [Fact]
     public void Folder_hierarchy_is_restored_from_shift_jis_xml()
     {
         var doc = Load(SampleXml);
