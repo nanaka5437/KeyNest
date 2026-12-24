@@ -146,7 +146,7 @@ public static class VaultExporter
         foreach (var child in group.Groups)
         {
             writer.WriteStartElement("folder");
-            writer.WriteAttributeString("name", child.Name);
+            writer.WriteAttributeString("name", RemoveInvalidXmlChars(child.Name));
             writer.WriteAttributeString("open", "true");
             writer.WriteAttributeString("selected", "false");
             count += WriteGroupContents(writer, child, settings, customTypes);
@@ -163,14 +163,14 @@ public static class VaultExporter
     private static void WriteItem(XmlWriter writer, Entry entry, VaultSettings settings, List<AutoTypeTemplate> customTypes)
     {
         writer.WriteStartElement("item");
-        writer.WriteAttributeString("name", entry.Title);
+        writer.WriteAttributeString("name", RemoveInvalidXmlChars(entry.Title));
         writer.WriteAttributeString("selected", "false");
         string[] fieldElements = ["account", "password", "item1", "item2"];
         for (var i = 0; i < fieldElements.Length; i++)
         {
             writer.WriteStartElement(fieldElements[i]);
-            writer.WriteAttributeString("name", entry.Fields[i].Label);
-            writer.WriteString(entry.Fields[i].Value);
+            writer.WriteAttributeString("name", RemoveInvalidXmlChars(entry.Fields[i].Label));
+            writer.WriteString(RemoveInvalidXmlChars(entry.Fields[i].Value));
             writer.WriteFullEndElement();
         }
         WriteText(writer, "serialNumber", entry.SerialNumber);
@@ -189,8 +189,22 @@ public static class VaultExporter
     private static void WriteText(XmlWriter writer, string name, string value)
     {
         writer.WriteStartElement(name);
-        writer.WriteString(value);
+        writer.WriteString(RemoveInvalidXmlChars(value));
         writer.WriteFullEndElement(); // ID Manager と同じく空でも <x></x> と書く
+    }
+
+    /// <summary>XML 1.0 では文字参照でも書けない文字（制御文字・片方だけのサロゲート）を除く。残すと書き出し全体が例外で失敗する。</summary>
+    private static string RemoveInvalidXmlChars(string value)
+    {
+        var builder = new StringBuilder(value.Length);
+        for (var i = 0; i < value.Length; i++)
+        {
+            if (XmlConvert.IsXmlChar(value[i]))
+                builder.Append(value[i]);
+            else if (i + 1 < value.Length && char.IsSurrogatePair(value[i], value[i + 1]))
+                builder.Append(value[i]).Append(value[++i]);
+        }
+        return builder.ToString();
     }
 
     private static string FormatDate(DateOnly? date, string format) =>
