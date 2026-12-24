@@ -34,12 +34,22 @@ public sealed class AutoTypeService
                 throw new AutoTypeException("入力先のウィンドウが見つかりません。");
             NativeMethods.SetForegroundWindow(target);
         }
-        if (!await WaitAsync(() => IsOtherAppWindow(NativeMethods.GetForegroundWindow()), ForegroundWaitTimeoutMs))
+        bool TargetIsReady()
+        {
+            var current = NativeMethods.GetForegroundWindow();
+            if (!IsOtherAppWindow(current) || (target != IntPtr.Zero && current != target))
+                return false;
+            target = current; // 最小化後に見つけた入力先も、待機前に固定する
+            return true;
+        }
+
+        if (!await WaitAsync(TargetIsReady, ForegroundWaitTimeoutMs))
             throw new AutoTypeException("入力先のウィンドウを特定できませんでした。入力したいウィンドウを選んでから、もう一度お試しください。");
         await Task.Delay(100); // 前面になった直後は入力を受け付けないことがある
 
-        IntPtr? expected = NativeMethods.GetForegroundWindow();
-        var title = NativeMethods.GetWindowTitle(expected.Value);
+        IntPtr? expected = target;
+        EnsureForeground(ref expected);
+        var title = NativeMethods.GetWindowTitle(target);
         foreach (var step in steps)
         {
             switch (step)
