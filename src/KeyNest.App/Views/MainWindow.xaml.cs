@@ -30,6 +30,7 @@ public partial class MainWindow : Window
     private readonly ForegroundTracker _foreground;
     private bool _minimizingForAutoType;
     private bool _closed;
+    private bool _inClosing;
     private bool _wasMaximized;
 
     private Point _dragStart;
@@ -66,6 +67,9 @@ public partial class MainWindow : Window
     /// </summary>
     public bool RequestClose(MainCloseReason reason)
     {
+        // 保存の確認やエラーを表示している間に、自動ロックやトレイのメニューから重ねて呼ばれることがある。
+        // 閉じる処理の途中で Close を呼ぶと例外になる
+        if (_inClosing) return false;
         CloseReason = reason;
         Close();
         if (!_closed) CloseReason = MainCloseReason.None;
@@ -292,7 +296,20 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(CancelEventArgs e)
     {
-        base.OnClosing(e);
+        _inClosing = true;
+        try
+        {
+            base.OnClosing(e);
+            ConfirmClosing(e);
+        }
+        finally
+        {
+            _inClosing = false;
+        }
+    }
+
+    private void ConfirmClosing(CancelEventArgs e)
+    {
         if (CloseReason == MainCloseReason.None && HideToTray)
         {
             // 閉じるボタンではトレイに格納するだけ（データは開いたまま）
