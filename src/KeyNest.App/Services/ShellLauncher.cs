@@ -30,6 +30,8 @@ public static class ShellLauncher
     {
         ".exe", ".com", ".bat", ".cmd", ".ps1", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".wsh",
         ".msi", ".msp", ".scr", ".pif", ".lnk", ".hta", ".cpl", ".jar", ".reg",
+        ".msc", ".url", ".application", ".appref-ms", ".appinstaller", ".chm", ".settingcontent-ms", ".diagcab",
+        ".msix", ".msixbundle", ".appx", ".appxbundle", ".py", ".pyw",
     };
 
     /// <summary>開くとプログラムが実行される種類のファイルか。</summary>
@@ -37,7 +39,8 @@ public static class ShellLauncher
     {
         try
         {
-            return ExecutableExtensions.Contains(System.IO.Path.GetExtension(path));
+            // Windows は末尾のピリオドと空白を無視して開くので、除いてから判定する（"a.exe." も実行される）
+            return ExecutableExtensions.Contains(System.IO.Path.GetExtension(path.TrimEnd('.', ' ')));
         }
         catch (ArgumentException)
         {
