@@ -79,6 +79,17 @@ public partial class App : Application
             ShowUnlock();
     }
 
+    /// <summary>
+    /// Windows の終了・サインアウト。この後の終了処理では閉じるのを取り消せず、トレイ常駐中は確認も出ないので、
+    /// 自動ロックと同じく未保存の変更を先に保存する。保存できなければ終了を止める。
+    /// </summary>
+    protected override void OnSessionEnding(SessionEndingCancelEventArgs e)
+    {
+        base.OnSessionEnding(e);
+        if (_main is { } main && !main.SaveIfDirty())
+            e.Cancel = true;
+    }
+
     protected override void OnExit(ExitEventArgs e)
     {
         _idleTimer.Stop();
