@@ -414,11 +414,8 @@ public partial class App : Application
             MessageDialog.Show("クリップボードにアクセスできませんでした。", "KeyNest", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
-        if (pasteTarget == IntPtr.Zero || !NativeMethods.IsWindow(pasteTarget)) return;
-
-        NativeMethods.SetForegroundWindow(pasteTarget);
-        await Task.Delay(150); // メニューが閉じて貼り付け先に入力が戻るのを待つ
-        NativeMethods.SendCtrlV();
+        if (await NativeMethods.ActivatePasteTargetAsync(pasteTarget))
+            NativeMethods.SendCtrlV();
     }
 
     private static Forms.ToolStripMenuItem Bold(Forms.ToolStripMenuItem item)
