@@ -72,18 +72,26 @@ public sealed class VaultSession : IDisposable
 
         var dir = Path.GetDirectoryName(Path.GetFullPath(FilePath))!;
         Directory.CreateDirectory(dir);
-        var tempPath = FilePath + ".tmp";
-
-        using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        var tempPath = Path.Combine(dir, Path.GetRandomFileName());
+        var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
         {
-            fs.Write(encrypted);
-            fs.Flush(flushToDisk: true);
-        }
+            using (fs)
+            {
+                fs.Write(encrypted);
+                fs.Flush(flushToDisk: true);
+            }
 
-        if (File.Exists(FilePath))
-            File.Replace(tempPath, FilePath, FilePath + ".bak");
-        else
-            File.Move(tempPath, FilePath);
+            if (File.Exists(FilePath))
+                File.Replace(tempPath, FilePath, FilePath + ".bak");
+            else
+                File.Move(tempPath, FilePath);
+        }
+        catch
+        {
+            File.Delete(tempPath);
+            throw;
+        }
     }
 
     /// <summary>
