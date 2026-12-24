@@ -222,6 +222,7 @@ public partial class App : Application
         _session?.Dispose();
         _session = null;
         _main = null;
+        _unlock?.Close(); // 本人確認の画面が残ると、破棄したセッションに対して確認し続けてしまう
         _clipboard.ClearIfUnchanged();
         UpdateTrayText();
 
