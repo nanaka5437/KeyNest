@@ -72,9 +72,6 @@ public partial class MainWindow : Window
         return _closed;
     }
 
-    /// <summary>未保存の変更があれば確認せずに保存する。保存できなかったら false。</summary>
-    public bool SaveIfDirty() => !_viewModel.IsDirty || _viewModel.Save();
-
     private void NodeTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e) =>
         _viewModel.SelectedNode = e.NewValue as TreeNodeViewModel;
 
@@ -220,6 +217,9 @@ public partial class MainWindow : Window
             MessageDialog.Show(ex.Message, "KeyNest", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
+
+    /// <summary>未保存の変更があれば確認せずに保存する。保存できなかったら false。</summary>
+    public bool SaveIfDirty() => !_viewModel.IsDirty || _viewModel.Save();
 
     // ---- ウィンドウサイズ・位置の保存 ----
 
