@@ -389,4 +389,14 @@ public sealed class VaultTests : IDisposable
         Assert.Equal(["L", "b", "c", "d"], entry.Fields.Select(f => f.Label));
         Assert.Equal(["a", "b", "c", "d"], vault.Settings.FieldDefaults.Select(f => f.Label));
     }
+
+    [Fact]
+    public void Save_leaves_unrelated_temp_files_intact()
+    {
+        var path = Path.Combine(_dir, "sample.knv");
+        File.WriteAllText(path + ".tmp", "unrelated");
+        using var session = VaultSession.Create(path, "master");
+        session.Save();
+        Assert.Equal("unrelated", File.ReadAllText(path + ".tmp"));
+    }
 }

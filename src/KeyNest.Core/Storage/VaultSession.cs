@@ -103,18 +103,25 @@ public sealed class VaultSession : IDisposable
             if (!SHA256.HashData(current).AsSpan().SequenceEqual(_savedHash))
                 throw new IOException("別の操作で保存ファイルが変更されたため、上書きを中止しました。");
         }
-        var tempPath = FilePath + ".tmp";
-
-        using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
+        var tempPath = Path.Combine(dir, Path.GetRandomFileName());
+        var fs = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
         {
-            fs.Write(encrypted);
-            fs.Flush(flushToDisk: true);
+            using (fs)
+            {
+                fs.Write(encrypted);
+                fs.Flush(flushToDisk: true);
+            }
+            if (replaceExisting)
+                File.Replace(tempPath, FilePath, FilePath + ".bak");
+            else
+                File.Move(tempPath, FilePath);
         }
-
-        if (replaceExisting)
-            File.Replace(tempPath, FilePath, FilePath + ".bak");
-        else
-            File.Move(tempPath, FilePath);
+        catch
+        {
+            File.Delete(tempPath);
+            throw;
+        }
         _savedHash = SHA256.HashData(encrypted);
         BackupUpdatePending = false;
     }
