@@ -180,9 +180,13 @@ public sealed partial class IdManagerXmlDocument
     /// <summary>同じ名前・同じ手順のタイプがあれば使い回す（同じファイルを2回取り込んでも増えないように）。</summary>
     private static AutoTypeTemplate AddAutoType(VaultSettings settings, string name, List<string> commands)
     {
-        if (settings.AutoTypes.FirstOrDefault(t => t.Name == name && t.Commands.SequenceEqual(commands)) is { } existing)
-            return existing;
-        var uniqueName = settings.AutoTypes.Any(t => t.Name == name) ? $"{name}（ID Manager）" : name;
+        var uniqueName = name;
+        for (var suffix = 1; settings.AutoTypes.Any(t => t.Name == uniqueName); suffix++)
+        {
+            if (settings.AutoTypes.FirstOrDefault(t => t.Name == uniqueName && t.Commands.SequenceEqual(commands)) is { } existing)
+                return existing;
+            uniqueName = suffix == 1 ? $"{name}（ID Manager）" : $"{name}（ID Manager {suffix}）";
+        }
         var template = new AutoTypeTemplate { Name = uniqueName, Commands = commands };
         settings.AutoTypes.Add(template);
         return template;

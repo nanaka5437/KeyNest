@@ -182,4 +182,21 @@ public sealed class IdManagerImportTests
         const string xxe = """<?xml version="1.0"?><!DOCTYPE idmData [<!ENTITY x SYSTEM "file:///c:/windows/win.ini">]><idmData>&x;</idmData>""";
         Assert.Throws<XmlException>(() => Load(xxe));
     }
+
+    [Fact]
+    public void Reimport_reuses_renamed_type_after_name_collision()
+    {
+        var settings = new VaultSettings();
+        settings.AutoTypes.Add(new() { Name = "Other", Commands = ["F1"] });
+        settings.AutoTypes.Add(new() { Name = "Other（ID Manager）", Commands = ["TAB"] });
+        var doc = IdManagerXmlDocument.Load("""
+            <idmData><pasteTypeList>Other</pasteTypeList><pasteTypeItem>4</pasteTypeItem>
+            <item><pasteType>1</pasteType></item></idmData>
+            """u8.ToArray());
+        var first = doc.ImportInto(settings, "first", false).Group.Entries[0];
+        var second = doc.ImportInto(settings, "second", false).Group.Entries[0];
+        Assert.Equal(first.AutoTypeId, second.AutoTypeId);
+        Assert.Equal(["F2"], settings.ResolveAutoType(second.AutoTypeId).Commands);
+        Assert.Equal(4, settings.AutoTypes.Select(t => t.Name).Distinct().Count());
+    }
 }
