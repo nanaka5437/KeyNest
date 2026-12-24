@@ -15,6 +15,51 @@ public sealed class VaultTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, recursive: true);
 
     [Fact]
+    public void Stale_session_cannot_overwrite_a_password_change()
+    {
+        var path = Path.Combine(_dir, "sample.knv");
+        using var first = VaultSession.Create(path, "old");
+        using var stale = VaultSession.OpenWithKey(path, first.ExportKey());
+        first.ChangeMasterPassword("new");
+        var saved = File.ReadAllBytes(path);
+        Assert.ThrowsAny<IOException>(stale.Save);
+        Assert.Equal(saved, File.ReadAllBytes(path));
+        first.Save();
+    }
+
+    [Fact]
+    public void Save_reuses_a_lock_file_left_by_a_crash()
+    {
+        var path = Path.Combine(_dir, "sample.knv");
+        using var session = VaultSession.Create(path, "master");
+        File.WriteAllText(path + ".lock", "");
+        session.Save();
+        Assert.False(File.Exists(path + ".lock"));
+    }
+
+    [Fact]
+    public void Save_is_rejected_while_another_process_holds_the_lock()
+    {
+        var path = Path.Combine(_dir, "sample.knv");
+        using var session = VaultSession.Create(path, "master");
+        var saved = File.ReadAllBytes(path);
+        using (new FileStream(path + ".lock", FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            Assert.ThrowsAny<IOException>(session.Save);
+        Assert.Equal(saved, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public void Save_recreates_a_vault_file_that_was_removed()
+    {
+        var path = Path.Combine(_dir, "sample.knv");
+        using var session = VaultSession.Create(path, "master");
+        File.Delete(path);
+        session.Save();
+        session.Save();
+        using var reopened = VaultSession.Open(path, "master");
+    }
+
+    [Fact]
     public void Encrypt_then_decrypt_round_trips()
     {
         using var key = VaultKey.CreateNew("pass", FastIterations);

@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using KeyNest.Core.Models;
 using KeyNest.Core.Security;
 
@@ -9,6 +10,7 @@ namespace KeyNest.Core.Storage;
 public sealed class VaultSession : IDisposable
 {
     private VaultKey _key;
+    private byte[]? _savedHash;
 
     public string FilePath { get; }
     public Vault Vault { get; }
@@ -26,8 +28,16 @@ public sealed class VaultSession : IDisposable
             throw new IOException($"ファイルが既に存在します: {filePath}");
 
         var session = new VaultSession(filePath, vault ?? Vault.CreateDefault(), VaultKey.CreateNew(masterPassword));
-        session.Save();
-        return session;
+        try
+        {
+            session.Save();
+            return session;
+        }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
     }
 
     public static VaultSession Open(string filePath, string masterPassword)
@@ -53,7 +63,10 @@ public sealed class VaultSession : IDisposable
         try
         {
             var plaintext = VaultCrypto.Decrypt(data, key);
-            return new VaultSession(filePath, VaultSerializer.Deserialize(plaintext), key);
+            return new VaultSession(filePath, VaultSerializer.Deserialize(plaintext), key)
+            {
+                _savedHash = SHA256.HashData(data),
+            };
         }
         catch
         {
@@ -72,6 +85,17 @@ public sealed class VaultSession : IDisposable
 
         var dir = Path.GetDirectoryName(Path.GetFullPath(FilePath))!;
         Directory.CreateDirectory(dir);
+        // 別プロセスとの照合から置換までを排他する。停電などで残ったロックファイルは、開いているプロセスが無ければ再利用する。
+        using var saveLock = new FileStream(FilePath + ".lock", FileMode.OpenOrCreate, FileAccess.Write,
+            FileShare.None, 1, FileOptions.DeleteOnClose);
+        // 保存ファイルが削除・移動されていたら作り直す。新規作成時（ハッシュなし）は既存のファイルを上書きしない。
+        var replaceExisting = _savedHash is not null && File.Exists(FilePath);
+        if (replaceExisting)
+        {
+            using var current = File.OpenRead(FilePath);
+            if (!SHA256.HashData(current).AsSpan().SequenceEqual(_savedHash))
+                throw new IOException("別の操作で保存ファイルが変更されたため、上書きを中止しました。");
+        }
         var tempPath = FilePath + ".tmp";
 
         using (var fs = new FileStream(tempPath, FileMode.Create, FileAccess.Write, FileShare.None))
@@ -80,10 +104,11 @@ public sealed class VaultSession : IDisposable
             fs.Flush(flushToDisk: true);
         }
 
-        if (File.Exists(FilePath))
+        if (replaceExisting)
             File.Replace(tempPath, FilePath, FilePath + ".bak");
         else
             File.Move(tempPath, FilePath);
+        _savedHash = SHA256.HashData(encrypted);
     }
 
     /// <summary>
