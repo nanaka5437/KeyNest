@@ -83,7 +83,7 @@ public sealed partial class IdManagerXmlDocument
         var dates = items.Select(i => (Issue: ParseDate(i.Element("issueDate")), Expiration: ParseDate(i.Element("expirationDate")))).ToList();
         ItemsWithDates = dates.Count(d => d.Issue is not null || d.Expiration is not null);
         DatesLookAutoFilled = dates.Count > 0
-            && dates.All(d => d.Issue is { } issue && d.Expiration == issue.AddYears(1))
+            && dates.All(d => d.Issue is { } issue && issue.Year < DateOnly.MaxValue.Year && d.Expiration == issue.AddYears(1))
             && dates.Select(d => d.Issue).Distinct().Count() == 1;
     }
 

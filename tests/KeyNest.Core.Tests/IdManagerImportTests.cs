@@ -182,4 +182,14 @@ public sealed class IdManagerImportTests
         const string xxe = """<?xml version="1.0"?><!DOCTYPE idmData [<!ENTITY x SYSTEM "file:///c:/windows/win.ini">]><idmData>&x;</idmData>""";
         Assert.Throws<XmlException>(() => Load(xxe));
     }
+
+    [Fact]
+    public void Last_valid_issue_date_is_not_an_auto_filled_range()
+    {
+        var doc = IdManagerXmlDocument.Load(
+            "<idmData><item><issueDate>12/31/9999</issueDate></item></idmData>"u8.ToArray());
+        Assert.False(doc.DatesLookAutoFilled);
+        var result = doc.ImportInto(new VaultSettings(), "test", true);
+        Assert.Equal(DateOnly.MaxValue, Assert.Single(result.Group.Entries).IssueDate);
+    }
 }
