@@ -3,6 +3,10 @@ using KeyNest.Core.Security;
 
 namespace KeyNest.Core.Storage;
 
+/// <summary>本体は新しいパスワードで保存済みだが、バックアップの更新が完了しなかった。</summary>
+public sealed class BackupUpdateException(Exception inner)
+    : IOException("バックアップを更新できませんでした。", inner);
+
 /// <summary>
 /// ロック解除中の保存ファイル。平文の <see cref="Vault"/> と鍵を保持し、保存を担当する。
 /// </summary>
@@ -118,7 +122,14 @@ public sealed class VaultSession : IDisposable
         oldKey.Dispose();
         // .bak は直前のファイル（古いパスワードで開ける）になるので、もう一度保存して新しいパスワードのものに置き換える。
         // パスワードが漏れた可能性があって変更する場合に、古いパスワードでデータを開けるファイルを残さないため。
-        Save();
+        try
+        {
+            Save();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            throw new BackupUpdateException(ex);
+        }
     }
 
     public void Dispose() => _key.Dispose();

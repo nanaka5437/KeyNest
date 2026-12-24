@@ -93,6 +93,13 @@ public partial class ChangeMasterPasswordWindow : Window
                 return true;
             });
         }
+        catch (BackupUpdateException)
+        {
+            verified = true;
+            MessageDialog.Show(this, "マスターパスワードは変更されました。次回から新しいパスワードを使ってください。\n"
+                + "バックアップ（.bak）は古いパスワードで開ける可能性があります。保存先を確認し、再度保存してください。",
+                "KeyNest", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             IsEnabled = true;
