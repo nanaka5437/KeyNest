@@ -233,6 +233,9 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>未保存の変更があれば確認せずに保存する。保存できなかったら false。</summary>
+    public bool SaveIfDirty() => !_viewModel.IsDirty || _viewModel.Save();
+
     // ---- ウィンドウサイズ・位置の保存 ----
 
     /// <summary>前回の配置を復元する。画面外になる配置（モニター構成の変更など）は使わない。</summary>
