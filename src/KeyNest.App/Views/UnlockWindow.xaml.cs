@@ -19,6 +19,7 @@ public partial class UnlockWindow : Window
     private readonly VaultSession? _verifySession;
     private readonly WindowsHelloService? _hello;
     private readonly HelloEnrollment? _enrollment;
+    private bool _closed;
 
     /// <param name="cancelExitsApp">キャンセルでアプリが終了するか（ボタン名を「終了」にする）。</param>
     public UnlockWindow(string vaultPath, bool cancelExitsApp = true, VaultSession? verifySession = null,
@@ -56,6 +57,24 @@ public partial class UnlockWindow : Window
 
     public VaultSession? Session { get; private set; }
 
+    protected override void OnClosed(EventArgs e)
+    {
+        _closed = true;
+        base.OnClosed(e);
+    }
+
+    /// <summary>成功として閉じる。待っている間に閉じられていたら、使われないセッションを破棄する（鍵を残さない）。</summary>
+    private void Complete(VaultSession session)
+    {
+        if (_closed)
+        {
+            if (session != _verifySession) session.Dispose();
+            return;
+        }
+        Session = session;
+        DialogResult = true;
+    }
+
     private async void Hello_Click(object sender, RoutedEventArgs e) => await UnlockWithHelloAsync();
 
     private async Task UnlockWithHelloAsync()
@@ -66,18 +85,19 @@ public partial class UnlockWindow : Window
         ErrorText.Visibility = Visibility.Collapsed;
         try
         {
+            VaultSession session;
             if (_verifySession is not null)
             {
                 // ロック解除中なので鍵は不要。本人確認だけ行う
                 await _hello.VerifyUserAsync("KeyNest を表示するには本人確認が必要です。");
-                Session = _verifySession;
+                session = _verifySession;
             }
             else
             {
                 var rawKey = await _hello.UnlockAsync(_enrollment);
                 try
                 {
-                    Session = await Task.Run(() => VaultSession.OpenWithKey(_vaultPath, rawKey));
+                    session = await Task.Run(() => VaultSession.OpenWithKey(_vaultPath, rawKey));
                 }
                 catch (InvalidPasswordException)
                 {
@@ -88,7 +108,7 @@ public partial class UnlockWindow : Window
                     CryptographicOperations.ZeroMemory(rawKey);
                 }
             }
-            DialogResult = true;
+            Complete(session);
         }
         catch (HelloCancelledException)
         {
@@ -132,8 +152,7 @@ public partial class UnlockWindow : Window
         try
         {
             // 鍵導出は数百ミリ秒かかるので UI スレッドを止めない
-            Session = await Task.Run(() => Unlock(password));
-            DialogResult = true;
+            Complete(await Task.Run(() => Unlock(password)));
         }
         catch (InvalidPasswordException ex)
         {

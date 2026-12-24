@@ -11,6 +11,7 @@ namespace KeyNest.App.Views;
 public partial class ExportWindow : Window
 {
     private readonly VaultSession _session;
+    private bool _closed;
 
     /// <param name="selectedGroupName">選択中のグループ（「すべて」以外）の名前。無ければ範囲はすべてのみ。</param>
     public ExportWindow(VaultSession session, string? selectedGroupName)
@@ -42,7 +43,16 @@ public partial class ExportWindow : Window
         }
 
         IsEnabled = false;
-        var verified = await Task.Run(() => _session.VerifyPassword(password)); // 鍵導出は時間がかかる
+        bool verified;
+        try
+        {
+            verified = await Task.Run(() => _session.VerifyPassword(password)); // 鍵導出は時間がかかる
+        }
+        catch (ObjectDisposedException) when (_closed)
+        {
+            return; // 確認中にロックされた
+        }
+        if (_closed) return; // 確認中に閉じられた。閉じた後に DialogResult を設定すると例外になる
         IsEnabled = true;
         if (!verified)
         {
@@ -56,6 +66,12 @@ public partial class ExportWindow : Window
             GroupRadio.IsChecked == true,
             PersonalBox.IsChecked == true);
         DialogResult = true;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _closed = true;
+        base.OnClosed(e);
     }
 
     private void ShowError(string message)
