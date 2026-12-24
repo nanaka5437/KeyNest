@@ -24,6 +24,14 @@ internal static class NativeMethods
     [DllImport("user32.dll")]
     public static extern bool IsWindow(IntPtr hWnd);
 
+    public static async Task<bool> ActivatePasteTargetAsync(IntPtr target)
+    {
+        if (target == IntPtr.Zero || !IsWindow(target)) return false;
+        SetForegroundWindow(target);
+        await Task.Delay(150); // メニューが閉じて貼り付け先に入力が戻るのを待つ
+        return GetForegroundWindow() == target;
+    }
+
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     public static extern IntPtr FindWindow(string? lpClassName, string? lpWindowName);
 
