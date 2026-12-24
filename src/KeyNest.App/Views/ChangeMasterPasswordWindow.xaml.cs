@@ -18,6 +18,7 @@ public partial class ChangeMasterPasswordWindow : Window
     private readonly VaultSession _session;
     private readonly VaultHelloController _hello;
     private readonly bool _helloEnrolled;
+    private bool _closed;
 
     public ChangeMasterPasswordWindow(VaultSession session, VaultHelloController hello)
     {
@@ -35,6 +36,12 @@ public partial class ChangeMasterPasswordWindow : Window
     {
         if (!IsEnabled) e.Cancel = true;
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _closed = true;
+        base.OnClosed(e);
     }
 
     private void NewInput_PasswordChanged(object sender, RoutedEventArgs e) => UpdateStrength();
@@ -106,17 +113,26 @@ public partial class ChangeMasterPasswordWindow : Window
             ShowError($"保存できなかったため、変更しませんでした。\n{ex.Message}", NewInput);
             return;
         }
-        IsEnabled = true;
         if (!verified)
         {
+            IsEnabled = true;
             CurrentInput.Clear();
             ShowError("今のマスターパスワードが違います。", CurrentInput);
             return;
         }
 
-        if (_helloEnrolled)
-            await ReenrollHelloAsync();
-        DialogResult = true;
+        try
+        {
+            // Windows Hello の認証を待つ間に閉じられないよう、終わるまで無効のままにする
+            if (_helloEnrolled)
+                await ReenrollHelloAsync();
+        }
+        finally
+        {
+            IsEnabled = true;
+        }
+        if (!_closed) // トレイからのロックなど、親の画面ごと閉じられた場合
+            DialogResult = true;
     }
 
     private async Task ReenrollHelloAsync()
