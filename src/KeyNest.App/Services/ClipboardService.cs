@@ -9,6 +9,7 @@ public sealed class ClipboardService
 {
     private readonly DispatcherTimer _timer = new();
     private string? _copied;
+    private static readonly TimeSpan RetryInterval = TimeSpan.FromSeconds(3);
 
     public ClipboardService()
     {
@@ -49,6 +50,10 @@ public sealed class ClipboardService
         }
         catch (COMException)
         {
+            // 他のアプリが開いていて消せなかった。値を残したままにしないよう、少し待ってやり直す
+            _timer.Interval = RetryInterval;
+            _timer.Start();
+            return;
         }
         _copied = null;
     }
