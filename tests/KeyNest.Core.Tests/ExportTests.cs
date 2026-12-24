@@ -60,6 +60,18 @@ public sealed class ExportTests
     }
 
     [Fact]
+    public void Xml_drops_characters_that_xml_cannot_represent()
+    {
+        var vault = SampleVault();
+        vault.Root.Entries[0].Title = "a\u000Bb";
+        vault.Root.Entries[0].Notes = "\u0001x\uD83Dy\U0001F600";
+        var xml = VaultExporter.ToIdManagerXml(vault.Root, vault.Settings, null);
+        var entry = IdManagerXmlDocument.Load(xml.Data).ImportInto(new VaultSettings(), "test", false).Group.Entries[0];
+        Assert.Equal("ab", entry.Title);
+        Assert.Equal("xy\U0001F600", entry.Notes);
+    }
+
+    [Fact]
     public void Csv_has_bom_header_group_paths_and_quoted_values()
     {
         var vault = SampleVault();
