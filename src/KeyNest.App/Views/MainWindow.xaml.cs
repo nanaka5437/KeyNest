@@ -72,6 +72,16 @@ public partial class MainWindow : Window
         return _closed;
     }
 
+    /// <summary>トレイ・最小化から元に戻す。最大化していた場合は最大化に戻す。</summary>
+    public void Restore()
+    {
+        var maximized = _wasMaximized; // Show で状態が変わる前に控える
+        Show();
+        if (WindowState == WindowState.Minimized)
+            WindowState = maximized ? WindowState.Maximized : WindowState.Normal;
+        Activate();
+    }
+
     private void NodeTree_SelectedItemChanged(object sender, RoutedPropertyChangedEventArgs<object> e) =>
         _viewModel.SelectedNode = e.NewValue as TreeNodeViewModel;
 

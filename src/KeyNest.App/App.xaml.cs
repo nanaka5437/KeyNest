@@ -138,11 +138,7 @@ public partial class App : Application
 
     private void RestoreMain()
     {
-        if (_main is null) return;
-        _main.Show();
-        if (_main.WindowState == WindowState.Minimized)
-            _main.WindowState = WindowState.Normal;
-        _main.Activate();
+        _main?.Restore();
     }
 
     private bool VerifyPassword()
