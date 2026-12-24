@@ -390,7 +390,7 @@ public partial class App : Application
 
     private async Task AutoTypeFromMenuAsync(Entry entry, IntPtr target)
     {
-        if (_session is not { } session) return;
+        if (_autoType.IsRunning || _session is not { } session) return;
         var settings = session.Vault.Settings;
         var steps = KeyNest.Core.AutoTyping.AutoTypePlanner.Plan(
             settings.ResolveAutoType(entry.AutoTypeId), entry, session.Vault.Personal, settings.AutoTypeDelayMs);

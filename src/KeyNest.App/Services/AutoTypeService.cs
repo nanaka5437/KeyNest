@@ -17,12 +17,32 @@ public sealed class AutoTypeService
     private const int ModifierWaitTimeoutMs = 3000;
     private const int ForegroundWaitTimeoutMs = 2000;
 
+    /// <summary>
+    /// 自動入力の実行中か。ショートカットの押しっぱなしなどで重ねて始めると、2つの入力が混ざってしまうので、
+    /// 呼び出し側はこの間の要求を無視すること。
+    /// </summary>
+    public bool IsRunning { get; private set; }
+
     /// <param name="target">
     /// 入力先のウィンドウ。IntPtr.Zero なら、KeyNest 以外のウィンドウが前面になるのを待ってそこへ送る
     /// （メイン画面を最小化した直後など）。
     /// </param>
     /// <returns>入力したウィンドウのタイトル。</returns>
     public async Task<string> TypeAsync(IReadOnlyList<AutoTypeStep> steps, IntPtr target)
+    {
+        if (IsRunning) throw new InvalidOperationException("自動入力は既に実行中です。");
+        IsRunning = true;
+        try
+        {
+            return await TypeCoreAsync(steps, target);
+        }
+        finally
+        {
+            IsRunning = false;
+        }
+    }
+
+    private static async Task<string> TypeCoreAsync(IReadOnlyList<AutoTypeStep> steps, IntPtr target)
     {
         // ホットキーの Ctrl・Alt などを押したままだと、送ったキーと組み合わさって誤操作になる
         if (!await WaitAsync(() => !NativeMethods.IsAnyModifierPressed(), ModifierWaitTimeoutMs))

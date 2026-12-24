@@ -184,6 +184,7 @@ public partial class MainWindow : Window
     /// </summary>
     private async Task RunAutoTypeAsync(IReadOnlyList<KeyNest.Core.AutoTyping.AutoTypeStep> steps)
     {
+        if (_autoType.IsRunning) return;
         var target = _foreground.LastExternalWindow;
         if (_appSettings.Current.MinimizeOnAutoType)
         {
