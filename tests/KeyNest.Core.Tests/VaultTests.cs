@@ -59,6 +59,18 @@ public sealed class VaultTests : IDisposable
         using var reopened = VaultSession.Open(path, "master");
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    [InlineData(int.MaxValue)]
+    public void Invalid_iteration_count_is_rejected_before_key_derivation(int iterations)
+    {
+        using var key = VaultKey.CreateNew("master", 1000);
+        var data = VaultCrypto.Encrypt([1], key);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(7), iterations);
+        Assert.Throws<InvalidVaultFileException>(() => VaultCrypto.ReadHeader(data));
+    }
+
     [Fact]
     public void Encrypt_then_decrypt_round_trips()
     {

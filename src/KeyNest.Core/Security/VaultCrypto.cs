@@ -17,6 +17,9 @@ public static class VaultCrypto
     public const ushort FormatVersion = 1;
     public const byte KdfPbkdf2Sha256 = 1;
 
+    /// <summary>壊れたヘッダーの反復回数で鍵導出が終わらなくなるのを防ぐ上限。</summary>
+    private const int MaxIterations = 10_000_000;
+
     private const int NonceSize = 12;
     private const int TagSize = 16;
     private const int HeaderSize = 4 + 2 + 1 + 4 + VaultKey.SaltSize + NonceSize;
@@ -59,6 +62,8 @@ public static class VaultCrypto
             throw new InvalidVaultFileException($"未対応の鍵導出方式です (id={kdf})。");
 
         var iterations = BinaryPrimitives.ReadInt32LittleEndian(data[7..]);
+        if (iterations is < 1 or > MaxIterations)
+            throw new InvalidVaultFileException("ファイルが破損しています（鍵導出の反復回数が不正です）。");
         var salt = data.Slice(11, VaultKey.SaltSize).ToArray();
         return new Header(version, kdf, iterations, salt);
     }
